@@ -4,6 +4,10 @@
     "path": "/offical.json"
   },
   {
+    "name": "free",
+    "path": "/free.json"
+  },
+  {
     "name": "Opium",
     "path": "/opium.json"
   },
