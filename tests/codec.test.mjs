@@ -86,6 +86,16 @@ test('registry URLs use resource type and target extension while resolving throu
   assert.equal(await adapters.registry.decode(new URL(grouped, 'https://proxy.test').pathname), target);
 });
 
+test('registry routes recognize every rotating prefix', async () => {
+  const target = 'https://proxy-target.test/page.html';
+  for (const prefix of registry.PREFIXES) {
+    const encoded = await adapters.registry.encode(prefix, target);
+    const pathname = new URL(encoded, 'https://proxy.test').pathname;
+    assert.equal(registry.classifyPath(pathname), 'registry', prefix);
+    assert.equal(await adapters.registry.decode(pathname), target, prefix);
+  }
+});
+
 test('self-contained URLs hex-encode UTF-8 targets and reject a tampered digest', async () => {
   const target = 'https://example.com/Path/雪.png?x=1';
   const encoded = await adapters['self-contained'].encode('/cdn/', target);
@@ -174,10 +184,10 @@ test('service worker routes registry hits to the native Scramjet path and return
     console
   });
 
-  async function fetchThroughWorker(path) {
+  async function fetchThroughWorker(path, frameIds = 'abc12345') {
     let responsePromise;
     listeners.fetch({
-      request: new Request(`https://proxy.test/assets/abc12345/${path.replace(/^\/+/, '')}`),
+      request: new Request(`https://proxy.test/assets/${frameIds}/${path.replace(/^\/+/, '')}`),
       respondWith(response) { responsePromise = response; }
     });
     return responsePromise;
@@ -192,6 +202,18 @@ test('service worker routes registry hits to the native Scramjet path and return
 
   const grouped = await adapters.registry.encode('/pkg/', target);
   assert.equal((await fetchThroughWorker(grouped)).status, 307);
+
+  for (const prefix of registry.PREFIXES) {
+    const encodedPath = await adapters.registry.encode(prefix, target);
+    const routePath = encodedPath.replace(/^\/assets\//, '').replace(/^\/+/, '');
+    const response = await fetchThroughWorker(routePath, 'abc12345/def67890');
+    assert.equal(response.status, 307, prefix);
+    assert.ok(response.headers.get('Location').includes('/assets/abc12345/def67890/'), prefix);
+  }
+
+  const binaryEncoded = await adapters.registry.encode('/static/', 'https://proxy-target.test/chunk.bin');
+  const binaryRoute = binaryEncoded.replace(/^\/assets\//, '').replace(/^\/+/, '');
+  assert.equal((await fetchThroughWorker(binaryRoute, 'tmdcnqu3/ec1gczgo')).status, 307);
 
   const miss = await fetchThroughWorker('/js/ffffffffffffffff.html');
   assert.equal(miss.status, 404);

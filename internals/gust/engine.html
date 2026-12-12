@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SuperUser GUST engine</title>
+  <style>
+    html, body, #page {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    #page {
+      display: block;
+      border: 0;
+    }
+  </style>
+  <script src="./libcurl.js"></script>
+  <script src="./engine.js" defer></script>
+</head>
+<body>
+  <iframe id="page" title="Proxied website"
+    sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock"
+    allow="autoplay; fullscreen; encrypted-media; clipboard-read; clipboard-write"></iframe>
+</body>
+</html>

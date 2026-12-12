@@ -196,6 +196,38 @@
             border-color: #38bdf8;
             color: #ffffff;
         }
+
+        #gamePlayerOverlay[hidden] {
+            display: none;
+        }
+
+        #gamePlayerOverlay:not([hidden]) {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: block;
+            background: #000;
+        }
+
+        #gamePlayerFrame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        #closeGamePlayer {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 1;
+            padding: 8px 12px;
+            border: 1px solid #52525b;
+            border-radius: 8px;
+            background: #18181b;
+            color: #fff;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body class="flex min-h-screen bg-dark-950">
@@ -291,6 +323,14 @@
             UGS 2.0 • Created by Jxo
         </footer>
     </div>
+
+    <div id="gamePlayerOverlay" hidden>
+        <button id="closeGamePlayer" type="button">Back to games</button>
+        <iframe id="gamePlayerFrame" title="Game player" src="about:blank"
+            allow="autoplay; fullscreen; gamepad; pointer-lock"></iframe>
+    </div>
+
+    <script src="../ugp.js"></script>
 
     <!-- SCRIPT & WORD SEGMENTATION ENGINE -->
     <script>
@@ -404,26 +444,6 @@
                     btn.dataset.cleaned = "true";
                 }
 
-                // Force game buttons to open games cleanly in a new window
-                if (!btn.dataset.newWindowBound) {
-                    btn.dataset.newWindowBound = "true";
-                    const origOnClick = btn.getAttribute('onclick');
-                    if (origOnClick && !origOnClick.includes('window.open')) {
-                        btn.onclick = function(e) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            try {
-                                const newWin = window.open('about:blank', '_blank');
-                                if (newWin) {
-                                    newWin.document.write(`<!DOCTYPE html><html><head><title>${btn.value || 'Game'}</title><style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#000;}</style></head><body><script>${origOnClick}<\/script></body></html>`);
-                                    newWin.document.close();
-                                }
-                            } catch(err) {
-                                new Function(origOnClick).call(btn);
-                            }
-                        };
-                    }
-                }
                 count++;
             });
 

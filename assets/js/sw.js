@@ -8,16 +8,26 @@ if (!scramjetController) {
 
 const frameRoot = new URL('assets/', self.location.href).pathname;
 
-function getCodecRoute(url) {
+function getFramePath(url) {
   if (!url.pathname.startsWith(frameRoot)) return null;
   const remainder = url.pathname.slice(frameRoot.length);
-  const separator = remainder.indexOf('/');
-  if (separator < 0) return null;
-  const frameId = remainder.slice(0, separator);
-  if (!/^[a-z0-9]{8}$/i.test(frameId)) return null;
+  const segments = remainder.split('/');
+  const controllerId = segments.shift();
+  if (!/^[a-z0-9]{8}$/i.test(controllerId)) return null;
 
-  const framePrefix = `${frameRoot}${frameId}/`;
-  const pathname = `/${remainder.slice(separator + 1)}`;
+  const frameIds = [controllerId];
+  if (/^[a-z0-9]{8}$/i.test(segments[0] || '')) frameIds.push(segments.shift());
+
+  return {
+    framePrefix: `${frameRoot}${frameIds.join('/')}/`,
+    pathname: `/${segments.join('/')}`
+  };
+}
+
+function getCodecRoute(url) {
+  const framePath = getFramePath(url);
+  if (!framePath) return null;
+  const { framePrefix, pathname } = framePath;
   const form = self.SuperUserRegistry.classifyPath(pathname, url.search, url.hash);
   const isCodecNamespace = self.SuperUserRegistry.PREFIXES.some(prefix =>
     pathname.startsWith(prefix)
@@ -30,11 +40,9 @@ function notFound() {
 }
 
 function getNativeTarget(url) {
-  if (!url.pathname.startsWith(frameRoot)) return null;
-  const remainder = url.pathname.slice(frameRoot.length);
-  const separator = remainder.indexOf('/');
-  if (separator < 0 || !/^[a-z0-9]{8}$/i.test(remainder.slice(0, separator))) return null;
-  const encodedTarget = remainder.slice(separator + 1).split('?', 1)[0];
+  const framePath = getFramePath(url);
+  if (!framePath) return null;
+  const encodedTarget = framePath.pathname.slice(1).split('?', 1)[0];
   return self.SuperUserRegistry.decodeNative(encodedTarget);
 }
 

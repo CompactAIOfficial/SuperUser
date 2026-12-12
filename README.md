@@ -98,19 +98,29 @@ The schema is cryptographically signed using XOR rotation from `crypto.getRandom
 
 ### 5. Main Application and JavaScript Assets
 
-The application registers `/sw.js` as its service worker. This small root-level
-entry point imports the implementation from `assets/js/sw.js`, keeping the
-service-worker URL and scope stable while grouping JavaScript sources under
-`assets/js/`. The build copies and embeds this asset directory.
+The browser defaults to the integrated GUST engine in
+[`internals/gust/`](./internals/gust/README.md). GUST's libcurl/WASM runtime
+uses the same discovered Wisp URL as SuperUser. Scramjet remains selectable
+from Settings → Proxy; its URL routing and service-worker behavior below apply
+when Scramjet is selected.
 
-Top-level browser navigation first creates a registry URL and records the
-target in IndexedDB. The service worker resolves that URL and redirects within
-the current Scramjet frame to the native Scramjet route, where Epoxy/Wisp
-continues handling the proxied document and its subresources. The Scramjet URL
-codec uses a scheme marker (`1` for HTTPS, `0` for HTTP) plus Base64URL for
-native target paths, while preserving normal percent-encoding for other URL
-schemes. If creating the hashed route fails, the UI logs the error and uses
-Scramjet's encoded native route.
+Browser tabs use the default-on [`ScrambleFrame`](./assets/js/scramble-frame.js)
+wrapper, which places each iframe inside a closed shadow root so simple
+document-level iframe selectors do not find it. This is only DOM camouflage;
+it does not hide Wisp traffic from browser network tools or replace
+server-side authentication and rate limits.
+
+When Scramjet is selected, the application registers `/sw.js` as its service
+worker. This small root-level entry point imports the implementation from
+`assets/js/sw.js`, keeping the service-worker URL and scope stable while
+grouping JavaScript sources under `assets/js/`. Top-level browser navigation
+first creates a registry URL and records the target in IndexedDB. The service
+worker resolves that URL and redirects within the current Scramjet frame to the
+native Scramjet route, where Epoxy/Wisp continues handling the proxied document
+and its subresources. The Scramjet URL codec uses a scheme marker (`1` for
+HTTPS, `0` for HTTP) plus Base64URL for native target paths, while preserving
+normal percent-encoding for other URL schemes. If creating the hashed route
+fails, the UI logs the error and uses Scramjet's encoded native route.
 
 ### 6. Fingerprint Detection
 

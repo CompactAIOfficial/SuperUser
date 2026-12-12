@@ -138,17 +138,9 @@
     });
   }
 
-  function requestResult(request) {
-    return new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('URL registry request failed'));
-    });
-  }
-
-  async function nextAccessTime(store, records) {
+  function nextAccessTime(records) {
     if (!accessClock) {
-      const current = records || await requestResult(store.getAll());
-      accessClock = current.reduce((latest, record) => Math.max(latest, record.lastAccessed || 0), 0);
+      accessClock = records.reduce((latest, record) => Math.max(latest, record.lastAccessed || 0), 0);
     }
     accessClock = Math.max(Date.now(), accessClock + 1);
     return accessClock;
@@ -159,16 +151,19 @@
     const transaction = db.transaction(STORE, 'readwrite');
     const done = transactionDone(transaction);
     const store = transaction.objectStore(STORE);
-    const records = await requestResult(store.getAll());
-    const record = { hash, target, lastAccessed: await nextAccessTime(store, records) };
-    store.put(record);
-    const updatedRecords = records.filter(existing => existing.hash !== hash).concat(record);
-    if (updatedRecords.length > MAX_ENTRIES) {
-      updatedRecords.sort((left, right) => left.lastAccessed - right.lastAccessed);
-      for (const stale of updatedRecords.slice(0, updatedRecords.length - MAX_ENTRIES)) {
-        store.delete(stale.hash);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      const records = request.result;
+      const record = { hash, target, lastAccessed: nextAccessTime(records) };
+      store.put(record);
+      const updatedRecords = records.filter(existing => existing.hash !== hash).concat(record);
+      if (updatedRecords.length > MAX_ENTRIES) {
+        updatedRecords.sort((left, right) => left.lastAccessed - right.lastAccessed);
+        for (const stale of updatedRecords.slice(0, updatedRecords.length - MAX_ENTRIES)) {
+          store.delete(stale.hash);
+        }
       }
-    }
+    };
     await done;
   }
 
@@ -178,13 +173,17 @@
     const transaction = db.transaction(STORE, 'readwrite');
     const done = transactionDone(transaction);
     const store = transaction.objectStore(STORE);
-    const record = await requestResult(store.get(hash));
-    if (record) {
-      record.lastAccessed = await nextAccessTime(store);
+    let target = null;
+    const request = store.get(hash);
+    request.onsuccess = () => {
+      const record = request.result;
+      if (!record) return;
+      record.lastAccessed = nextAccessTime([record]);
       store.put(record);
-    }
+      target = record.target;
+    };
     await done;
-    return record?.target || null;
+    return target || null;
   }
 
   async function recordFetch(target) {
@@ -210,7 +209,11 @@
   }
 
   function matchRegistryPath(pathname) {
-    const match = /^\/(?:(?:assets|pkg|imgs|articles)\/)?(js|css|imgs|backgrounds|html|articles|files)\/([0-9a-f]{16})\.([a-z\d]+)$/i.exec(pathname);
+    const prefix = PREFIXES.find(candidate => pathname.startsWith(candidate));
+    const normalizedPath = prefix
+      ? `/${pathname.slice(prefix.length)}`
+      : pathname;
+    const match = /^\/(?:(?:imgs|articles)\/)?(js|css|imgs|backgrounds|html|articles|files)\/([0-9a-f]{16})\.([a-z\d]+)$/i.exec(normalizedPath);
     return match
       ? { type: match[1].toLowerCase(), hash: match[2], extension: match[3].toLowerCase() }
       : null;
